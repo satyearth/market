@@ -22,7 +22,7 @@
 
   <!-- Stylesheet -->
   <link rel="stylesheet" href="./css/style.css">
-  <link rel="stylesheet" href="./css/page-layout.css?v=3">
+  <link rel="stylesheet" href="./css/page-layout.css?v=4">
 </head>
 <body class="bg-ink-bg text-ink-text font-ui antialiased selection:bg-ink-sienna selection:text-white min-h-screen flex flex-col">
   <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[100] focus:px-4 focus:py-2 focus:bg-ink-sienna focus:text-white focus:text-sm focus:font-medium">Skip to main content</a>
@@ -68,6 +68,10 @@
             Every stock, <em class="not-italic text-ink-sienna">ranked</em>.
           </h1>
           <p class="hero-subtitle mt-1.5 text-[13px] sm:text-sm text-ink-muted">Search Indian stocks. Compare returns, valuations and market cap.</p>
+          <aside class="site-notice text-ink-muted" aria-label="Disclaimer and credit">
+            <p>This project is for educational and learning purposes only. Market data is delayed and does not reflect real-time prices.</p>
+            <span>Made by <span class="font-semibold text-ink-sienna">Satyarth</span></span>
+          </aside>
         </div>
 
         <!-- Market Pulse Overview Cards -->
@@ -270,10 +274,6 @@
         </div>
       </div>
     </main>
-    <footer class="site-footer site-wide-shell mt-auto border-t border-ink-rule text-center text-ink-muted">
-      <p>This project is for educational and learning purposes only. Market data is delayed and does not reflect real-time prices.</p>
-      <span>Made by <span class="font-semibold text-ink-sienna">Satyarth</span></span>
-    </footer>
   </div>
 
   <aside id="compare-tray" class="compare-tray" aria-live="polite" hidden></aside>

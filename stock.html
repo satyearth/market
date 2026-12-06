@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,100..900;1,9..144,100..900&family=Instrument+Sans:ital,wght@0,400..700;1,400..700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./css/style.css">
-  <link rel="stylesheet" href="./css/page-layout.css?v=3">
+  <link rel="stylesheet" href="./css/page-layout.css?v=4">
   <link rel="stylesheet" href="./css/stock-details.css?v=4">
 </head>
 <body class="bg-ink-bg text-ink-text font-ui antialiased selection:bg-ink-sienna selection:text-white min-h-screen flex flex-col">
@@ -36,7 +36,10 @@
 
   <main id="main-content" class="flex-1 py-5 md:py-9">
     <div class="site-wide-shell stock-detail-shell">
-      <a href="./index.html" class="inline-flex items-center gap-2 text-xs font-semibold text-ink-muted hover:text-ink-sienna transition-colors mb-5 px-3.5 py-2 rounded-full border border-ink-rule bg-ink-well shadow-soft">← <span>All stocks</span></a>
+      <a href="./index.html" class="inline-flex items-center gap-2 text-xs font-semibold text-ink-muted hover:text-ink-sienna transition-colors px-3.5 py-2 rounded-full border border-ink-rule bg-ink-well shadow-soft">← <span>All stocks</span></a>
+      <aside class="site-notice mb-4 text-ink-muted" aria-label="Disclaimer">
+        <p>This project is for educational and learning purposes only. Market data is delayed and does not reflect real-time prices.</p>
+      </aside>
 
       <div id="stock-loading" class="rounded-xl border border-ink-rule bg-ink-card px-4 py-5 text-sm text-ink-muted" role="status">Loading stock details…</div>
 
@@ -211,10 +214,6 @@
       </article>
     </div>
   </main>
-
-  <footer class="site-footer site-wide-shell mt-auto border-t border-ink-rule text-center text-ink-muted">
-    <p>This project is for educational and learning purposes only. Market data is delayed and does not reflect real-time prices.</p>
-  </footer>
 
   <script src="./js/company-logo-manifest.js"></script>
   <script src="./js/company-logo.js"></script>

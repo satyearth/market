@@ -42,7 +42,7 @@ img {
 }
 
 /* -------------------------------------------------------------------------
-   2. Header, Market Navigation & Footer
+   2. Header & Market Navigation
    ------------------------------------------------------------------------- */
 .site-header-bar {
   min-height: var(--header-height);
@@ -100,19 +100,6 @@ img {
   background: rgba(200, 75, 49, 0.22);
 }
 
-.site-footer {
-  padding: 12px 6px max(14px, env(safe-area-inset-bottom));
-  font-size: 11px;
-  line-height: 1.45;
-}
-
-.site-footer p {
-  max-width: 70ch;
-  margin: 0 auto 4px;
-  font-size: 12px;
-  text-wrap: pretty;
-}
-
 /* -------------------------------------------------------------------------
    3. Hero Section Typography & Spacing
    ------------------------------------------------------------------------- */
@@ -125,6 +112,19 @@ img {
 .hero-subtitle {
   font-size: clamp(13px, 3.2vw, 14.5px);
   line-height: 1.5;
+}
+
+.site-notice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin-top: 6px;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.site-notice p {
+  text-wrap: pretty;
 }
 
 #market-status-badge {
