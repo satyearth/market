@@ -337,6 +337,16 @@
 
 /* Compact hybrid grid & single-column dual-exchange stack on small mobile (<= 520px) */
 @media (max-width: 520px) {
+  .stock-history-table {
+    table-layout: fixed;
+  }
+
+  .stock-history-table :is(th, td) {
+    padding-inline: 3px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
   .stock-detail-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

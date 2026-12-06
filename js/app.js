@@ -23,6 +23,7 @@
   let sortDirection = 'desc'; // 'asc' or 'desc'
   let searchQuery = '';
   let isDense = false;
+  let expandedIsin = null;
   let searchDebounceTimer = null;
   const comparisonStocks = new Map();
   const MAX_COMPARISON_STOCKS = 4;
@@ -35,6 +36,7 @@
   const infiniteSentinel = document.getElementById('infinite-sentinel');
   const filterButtons = document.querySelectorAll('.filter-pill-btn');
   const densityToggleBtn = document.getElementById('density-toggle-btn');
+  const compactSort = document.getElementById('compact-sort');
 
   // Security Helper: HTML Entity Escaping against XSS
   function escapeHtml(str) {
@@ -130,7 +132,7 @@
       badges.push(`<span class="${pillClass} bg-ink-sienna-muted text-ink-sienna border border-ink-sienna/30" title="SME Platform Security">SME</span>`);
     }
 
-    return `<div class="inline-flex items-center gap-1">${badges.join('')}</div>`;
+    return `<div class="stock-exchange-badges inline-flex items-center gap-1">${badges.join('')}</div>`;
   }
 
   // Dynamic Market Pulse Cards Rendering
@@ -378,13 +380,8 @@
     tray.innerHTML = `<div class="compare-tray-inner"><div class="compare-tray-label"><span class="compare-tray-count">${selected.length}</span><span>${selected.length === 1 ? 'stock selected' : 'stocks selected'}</span><span class="compare-tray-hint">Choose up to ${MAX_COMPARISON_STOCKS}</span></div><div class="compare-tray-actions"><div class="compare-chips">${selected.map(stock => `<span class="compare-chip">${escapeHtml(stock.symbol || stock.company_name)}<button type="button" data-compare-remove="${escapeHtml(stock.isin)}" aria-label="Remove ${escapeHtml(stock.symbol)} from comparison">×</button></span>`).join('')}</div><button type="button" class="compare-open-btn" data-compare-open ${selected.length < 2 ? 'disabled' : ''}>Compare stocks <span aria-hidden="true">↗</span></button><button type="button" class="compare-clear-btn" data-compare-clear>Clear</button></div></div>`;
   }
 
-  function renderComparison() {
-    const content = document.getElementById('compare-content');
-    if (!content) return;
-    const stocks = Array.from(comparisonStocks.values());
-    const metrics = [
-      ['Price', stock => formatCurrency(stock.current_price)],
-      ['Daily change', stock => `<span class="${getReturnColorClass(stock.change_percent)}">${formatPercent(stock.change_percent)}</span>`],
+  function stockMetrics() {
+    return [
       ['Market cap', stock => formatMarketCap(stock.market_cap_cr)],
       ['1 week return', stock => `<span class="${getReturnColorClass(stock.return_1w)}">${formatPercent(stock.return_1w)}</span>`],
       ['1 month return', stock => `<span class="${getReturnColorClass(stock.return_1m)}">${formatPercent(stock.return_1m)}</span>`],
@@ -393,7 +390,18 @@
       ['Sector', stock => escapeHtml((!stock.sector || String(stock.sector).toUpperCase() === 'GENERAL') ? 'Unclassified' : stock.sector)],
       ['Exchange', stock => escapeHtml((stock.exchanges || []).join(' + ') || '—')]
     ];
-    content.innerHTML = `<div class="compare-table-wrap"><table class="compare-table"><thead><tr><th>Metric</th>${stocks.map(stock => `<th><span class="compare-symbol">${escapeHtml(stock.symbol || '—')}</span><span class="compare-company">${escapeHtml(stock.company_name || '')}</span></th>`).join('')}</tr></thead><tbody>${metrics.map(([label, value]) => `<tr><th scope="row">${label}</th>${stocks.map(stock => `<td>${value(stock)}</td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="compare-data-note">End-of-day data · Missing values are shown as —</p>`;
+  }
+
+  function renderComparison() {
+    const content = document.getElementById('compare-content');
+    if (!content) return;
+    const stocks = Array.from(comparisonStocks.values());
+    const metrics = [
+      ['Price', stock => formatCurrency(stock.current_price)],
+      ['Daily change', stock => `<span class="${getReturnColorClass(stock.change_percent)}">${formatPercent(stock.change_percent)}</span>`],
+      ...stockMetrics()
+    ];
+    content.innerHTML = `<div class="compare-table-wrap"><table class="compare-table" role="table" aria-label="Selected stock metrics"><thead role="rowgroup"><tr role="row"><th>Metric</th>${stocks.map(stock => `<th scope="col" role="columnheader"><span class="compare-symbol">${escapeHtml(stock.symbol || '—')}</span><span class="compare-company">${escapeHtml(stock.company_name || '')}</span></th>`).join('')}</tr></thead><tbody role="rowgroup">${metrics.map(([label, value]) => `<tr role="row"><th scope="row" role="rowheader">${label}</th>${stocks.map(stock => `<td role="cell"><span class="compare-value-symbol" aria-hidden="true">${escapeHtml(stock.symbol || '—')}</span>${value(stock)}</td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="compare-data-note">End-of-day data · Missing values are shown as —</p>`;
   }
 
   function toggleComparison(stock) {
@@ -405,11 +413,16 @@
     renderTable();
   }
 
+  function activeSort() {
+    if (!sortOverride && activeFilter === 'TOP GAINERS') return ['change_percent', 'desc'];
+    if (!sortOverride && activeFilter === 'TOP LOSERS') return ['change_percent', 'asc'];
+    return [sortColumn, sortDirection];
+  }
+
   // Server-side filtering keeps search and sorting complete across all listed stocks.
   function queryParameters(offset) {
-    const defaultColumn = activeFilter === 'TOP GAINERS' || activeFilter === 'TOP LOSERS' ? 'change_percent' : sortColumn;
-    const defaultDirection = activeFilter === 'TOP GAINERS' ? 'desc' : activeFilter === 'TOP LOSERS' ? 'asc' : sortDirection;
-    const params = new URLSearchParams({ limit: String(pageSize), offset: String(offset), search: searchQuery, filter: activeFilter, sort: sortOverride ? sortColumn : defaultColumn, direction: sortOverride ? sortDirection : defaultDirection, sortOverride: String(sortOverride) });
+    const [column, direction] = activeSort();
+    const params = new URLSearchParams({ limit: String(pageSize), offset: String(offset), search: searchQuery, filter: activeFilter, sort: column, direction, sortOverride: String(sortOverride) });
     if (activeFilter === 'WATCHLIST') {
       params.set('isins', Array.from(getWatchlist()).join(','));
     }
@@ -418,6 +431,28 @@
     }
     return params;
   }
+
+  function renderStockActions(stock, starred, compared) {
+    const isin = escapeHtml(stock.isin);
+    const symbol = escapeHtml(stock.symbol);
+    const watchlistLabel = starred ? 'Remove from watchlist' : 'Add to watchlist';
+    const compareLabel = compared ? 'Remove from comparison' : 'Add to comparison';
+    const visibility = starred || compared ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100';
+    return `<span class="row-actions-group inline-flex items-center justify-end gap-1 ${visibility} transition-opacity duration-150">
+      <button type="button" class="watchlist-toggle-btn w-7 h-7 flex items-center justify-center rounded-full text-[13px] transition-colors ${starred ? 'text-amber-400 bg-amber-400/10' : 'text-ink-muted/60 hover:text-amber-400 hover:bg-ink-inset'}" data-isin="${isin}" title="${watchlistLabel}" aria-pressed="${starred}" aria-label="Toggle watchlist for ${symbol}"><span aria-hidden="true">★</span><span class="stock-action-label">Watchlist</span></button>
+      <button type="button" class="compare-toggle-btn w-7 h-7 flex items-center justify-center rounded-full text-[12px] transition-colors ${compared ? 'is-selected' : 'hover:bg-ink-inset'}" data-isin="${isin}" title="${compareLabel}" aria-pressed="${compared}" aria-label="${compared ? 'Remove' : 'Compare'} ${symbol}"><span aria-hidden="true">⇄</span><span class="stock-action-label">Compare</span></button>
+      <a class="stock-details-link w-7 h-7 flex items-center justify-center rounded-full text-[13px] text-ink-sienna hover:bg-ink-sienna-muted transition-colors" href="./stock.html?isin=${encodeURIComponent(stock.isin || '')}" aria-label="View details for ${symbol}" title="View stock details"><span aria-hidden="true">↗</span><span class="stock-action-label">Stock details</span></a>
+    </span>`;
+  }
+
+  function renderExpandedStock(stock, starred, compared) {
+    const metrics = [...stockMetrics(), ['7 day trend', createSparklineSvg]];
+    return `<tr class="expanded-stock-row" id="expanded-stock-metrics"><td colspan="4">
+      <dl class="expanded-stock-metrics">${metrics.map(([label, value]) => `<div><dt>${label}</dt><dd>${value(stock)}</dd></div>`).join('')}</dl>
+      ${renderStockActions(stock, starred, compared)}
+    </td></tr>`;
+  }
+
   function renderRows(rows, append) {
     if (!tbody || !rows.length) return;
     const padY = isDense ? '4px' : '9px';
@@ -429,18 +464,22 @@
       const sectorText = (!s.sector || String(s.sector).toUpperCase() === 'GENERAL') ? 'Unclassified' : s.sector;
       const isStarred = s.isin && watchlist.has(String(s.isin).toUpperCase());
       const isCompared = s.isin && comparisonStocks.has(String(s.isin).toUpperCase());
+      const isExpanded = String(s.isin).toUpperCase() === expandedIsin;
+      const rank = s.rank ?? '—';
       return `
         <tr data-row-isin="${escapeHtml(s.isin)}" tabindex="0" aria-label="Open details for ${escapeHtml(s.company_name || s.symbol)}" class="group cursor-pointer border-b border-ink-rule transition-colors hover:bg-ink-well focus-visible:outline focus-visible:outline-1 focus-visible:outline-ink-sienna focus-visible:outline-offset-[-1px] pulse-stocks-rise" style="animation-delay: ${idx * 15}ms">
-          <td class="text-right font-mono tabular-nums text-[13px] text-ink-muted px-2" style="padding-top:${padY};padding-bottom:${padY}">${s.rank != null ? s.rank : '—'}</td>
-          <td class="px-2" style="padding-top:${padY};padding-bottom:${padY}">
-            <a class="flex items-center gap-2.5 min-w-0 group/link rounded-sm focus-visible:outline focus-visible:outline-1 focus-visible:outline-ink-sienna" href="./stock.html?isin=${encodeURIComponent(s.isin || '')}" aria-label="View details for ${escapeHtml(s.symbol)}">
+          <td class="compact-column rank-column text-right font-mono tabular-nums text-[13px] text-ink-muted px-2" style="padding-top:${padY};padding-bottom:${padY}">
+            <span class="desktop-stock-rank">${rank}</span><button type="button" class="stock-metrics-toggle" aria-label="More metrics and actions for ${escapeHtml(s.symbol)}, rank ${rank}" aria-expanded="${isExpanded}"${isExpanded ? ' aria-controls="expanded-stock-metrics"' : ''}>${rank}</button>
+          </td>
+          <td class="compact-column stock-column px-2" style="padding-top:${padY};padding-bottom:${padY}">
+            <a class="stock-identity flex items-center gap-2.5 min-w-0 group/link rounded-sm focus-visible:outline focus-visible:outline-1 focus-visible:outline-ink-sienna" href="./stock.html?isin=${encodeURIComponent(s.isin || '')}" aria-label="View details for ${escapeHtml(s.symbol)}">
               ${getLogoHtml(s, 'sm')}<div class="min-w-0"><div class="stock-symbol-row flex items-center gap-1.5 flex-wrap"><span class="stock-symbol-text text-[14px] font-semibold text-ink-ink group-hover/link:text-ink-sienna transition-colors">${escapeHtml(s.symbol)}</span>${getExchangeBadgesHtml(s)}</div>
               <div class="stock-company-name text-[11px] text-ink-muted truncate max-w-[190px] md:max-w-[220px]" title="${escapeHtml(s.company_name)}">${escapeHtml(s.company_name)}</div></div>
             </a>
           </td>
           <td class="hidden lg:table-cell px-2" style="padding-top:${padY};padding-bottom:${padY}"><span class="inline-block max-w-[125px] truncate align-middle text-[9px] font-bold tracking-[0.12em] uppercase text-ink-muted bg-ink-inset px-1.5 py-0.5 rounded-[3px]" title="${escapeHtml(sectorText)}">${escapeHtml(sectorText)}</span></td>
-          <td class="text-right font-mono tabular-nums text-[14px] text-ink-ink px-2" style="padding-top:${padY};padding-bottom:${padY}"><span class="font-mono tabular-nums [letter-spacing:-0.02em]">${formatCurrency(s.current_price)}</span></td>
-          <td class="text-right font-mono tabular-nums text-[12px] font-medium px-2" style="padding-top:${padY};padding-bottom:${padY}"><span class="inline-flex items-baseline gap-1 font-mono tabular-nums [letter-spacing:-0.02em] ${chgColor} justify-end text-[12px]"><span aria-hidden="true">${chgArrow}</span>${formatPercent(s.change_percent)}</span></td>
+          <td class="compact-column price-column text-right font-mono tabular-nums text-[14px] text-ink-ink px-2" style="padding-top:${padY};padding-bottom:${padY}"><span class="font-mono tabular-nums [letter-spacing:-0.02em]">${formatCurrency(s.current_price)}</span></td>
+          <td class="compact-column change-column text-right font-mono tabular-nums text-[12px] font-medium px-2" style="padding-top:${padY};padding-bottom:${padY}"><span class="stock-change inline-flex items-baseline gap-1 font-mono tabular-nums [letter-spacing:-0.02em] ${chgColor} justify-end text-[12px]"><span aria-hidden="true">${chgArrow}</span>${formatPercent(s.change_percent)}</span></td>
           <td class="text-right font-mono tabular-nums text-[12px] text-ink-text px-2" style="padding-top:${padY};padding-bottom:${padY}">${formatMarketCap(s.market_cap_cr)}</td>
           <td class="hidden xl:table-cell text-right font-mono tabular-nums text-[11px] px-2 ${getReturnColorClass(s.return_1w)}" style="padding-top:${padY};padding-bottom:${padY};${getReturnBgStyle(s.return_1w)}">${formatPercent(s.return_1w)}</td>
           <td class="hidden xl:table-cell text-right font-mono tabular-nums text-[11px] px-2 ${getReturnColorClass(s.return_1m)}" style="padding-top:${padY};padding-bottom:${padY};${getReturnBgStyle(s.return_1m)}"${s.return_1m == null ? ' title="Data not available yet"' : ''}>${formatPercent(s.return_1m)}</td>
@@ -448,13 +487,9 @@
           <td class="hidden xl:table-cell text-right font-mono tabular-nums text-[11px] text-ink-text px-2" style="padding-top:${padY};padding-bottom:${padY}" title="Volume: ${s.volume != null ? Number(s.volume).toLocaleString('en-IN') : '—'}">${formatVolume(s.volume)}</td>
           <td class="hidden xl:table-cell w-[64px] px-1" style="padding-top:${padY};padding-bottom:${padY}">${createSparklineSvg(s)}</td>
           <td class="row-actions-cell text-right px-2 whitespace-nowrap" style="padding-top:7px;padding-bottom:7px">
-            <span class="row-actions-group inline-flex items-center justify-end gap-1 ${isStarred || isCompared ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100'} transition-opacity duration-150">
-              <button type="button" class="watchlist-toggle-btn w-7 h-7 flex items-center justify-center rounded-full text-[13px] transition-colors ${isStarred ? 'text-amber-400 bg-amber-400/10' : 'text-ink-muted/60 hover:text-amber-400 hover:bg-ink-inset'}" data-isin="${escapeHtml(s.isin)}" title="${isStarred ? 'Remove from Watchlist' : 'Add to Watchlist'}" aria-label="Toggle watchlist for ${escapeHtml(s.symbol)}">★</button>
-              <button type="button" class="compare-toggle-btn w-7 h-7 flex items-center justify-center rounded-full text-[12px] transition-colors ${isCompared ? 'is-selected' : 'hover:bg-ink-inset'}" data-isin="${escapeHtml(s.isin)}" title="${isCompared ? 'Remove from comparison' : 'Add to comparison'}" aria-label="${isCompared ? 'Remove' : 'Compare'} ${escapeHtml(s.symbol)}">⇄</button>
-              <a class="stock-details-link w-7 h-7 flex items-center justify-center rounded-full text-[13px] text-ink-sienna hover:bg-ink-sienna-muted transition-colors" href="./stock.html?isin=${encodeURIComponent(s.isin || '')}" aria-label="View details for ${escapeHtml(s.symbol)}" title="View stock details">↗</a>
-            </span>
+            ${renderStockActions(s, isStarred, isCompared)}
           </td>
-        </tr>`;
+        </tr>${isExpanded ? renderExpandedStock(s, isStarred, isCompared) : ''}`;
     }).join('');
     if (append) tbody.insertAdjacentHTML('beforeend', html);
     else tbody.innerHTML = html;
@@ -462,8 +497,8 @@
   function renderSkeletons(count = 7) {
     if (!tbody) return;
     tbody.innerHTML = Array.from({length:count}, () => `
-      <tr aria-hidden="true" class="border-b border-ink-rule animate-pulse h-[70px] min-h-[70px]">
-        <td colspan="12" class="px-3 py-3 h-[70px]">
+      <tr aria-hidden="true" class="stock-skeleton border-b border-ink-rule animate-pulse">
+        <td class="stock-status-cell px-3 py-3 h-[70px]">
           <div class="flex items-center gap-3">
             <div class="w-8 h-8 min-w-[32px] rounded-full bg-ink-well shrink-0"></div>
             <div class="space-y-1.5 flex-1 max-w-[200px]">
@@ -482,6 +517,14 @@
         </td>
       </tr>
     `).join('');
+    alignStatusCells();
+  }
+  function alignStatusCells() {
+    const cells = tbody.querySelectorAll('.stock-status-cell');
+    if (!cells.length) return;
+    const headers = tbody.closest('table').tHead.rows[0].cells;
+    const visibleColumns = Array.from(headers).filter(header => getComputedStyle(header).display !== 'none').length;
+    for (const cell of cells) cell.colSpan = visibleColumns;
   }
   function updateInfiniteStatus() {
     if (!infiniteStatus) return;
@@ -499,7 +542,10 @@
     if (loading || !hasMore || (loadError && !retry)) return;
     if (activeFilter === 'WATCHLIST' && getWatchlist().size === 0) {
       loading = false; hasMore = false; resultTotal = 0; loadedStocks = []; loadedIsins = new Set();
-      if (tbody) tbody.innerHTML = '<tr><td colspan="12" class="text-center py-12 text-ink-muted"><div class="font-display text-lg text-ink-ink mb-1">Your Watchlist is empty</div><p class="text-sm">Click the <span class="text-amber-400">★</span> icon on any stock row to add it to your personal watchlist.</p></td></tr>';
+      if (tbody) {
+        tbody.innerHTML = '<tr><td class="stock-status-cell text-center py-12 text-ink-muted"><div class="font-display text-lg text-ink-ink mb-1">Your Watchlist is empty</div><p class="text-sm">Open a stock’s row actions to add it to your watchlist.</p></td></tr>';
+        alignStatusCells();
+      }
       updateInfiniteStatus();
       return;
     }
@@ -522,7 +568,10 @@
       unique.forEach(stock => loadedIsins.add(String(stock.isin).toUpperCase()));
       const isFirstBatch = loadedStocks.length === 0;
       if (unique.length) { loadedStocks.push(...unique); renderRows(unique, !isFirstBatch); }
-      else if (!loadedStocks.length && tbody) tbody.innerHTML = '<tr><td colspan="12" class="text-center py-12 text-ink-muted"><div class="font-display text-lg text-ink-ink mb-1">No stocks found</div><p class="text-sm">Try searching for a different company or reset the filter.</p></td></tr>';
+      else if (!loadedStocks.length && tbody) {
+        tbody.innerHTML = '<tr><td class="stock-status-cell text-center py-12 text-ink-muted"><div class="font-display text-lg text-ink-ink mb-1">No stocks found</div><p class="text-sm">Try searching for a different company or reset the filter.</p></td></tr>';
+        alignStatusCells();
+      }
       nextOffset = Number.isFinite(Number(data.nextOffset)) ? Number(data.nextOffset) : offset + data.stocks.length;
       if (!data.stocks.length || nextOffset <= offset) hasMore = false;
       renderMarketPulse();
@@ -534,6 +583,9 @@
   }
   function applyFilters() {
     queryVersion++; if (activeController) activeController.abort();
+    expandedIsin = null;
+    compactSort.value = activeSort().join(':');
+    if (!compactSort.value) compactSort.value = '';
     loading=false; loadError=false; nextOffset=0; resultTotal=0; hasMore=true; loadedStocks=[]; loadedIsins=new Set();
     if (tbody) tbody.innerHTML=''; updateInfiniteStatus(); fetchNextBatch();
   }
@@ -811,6 +863,7 @@
         document.body.classList.toggle('dense-mode', isDense);
         densityToggleBtn.classList.toggle('border-ink-sienna', isDense);
         densityToggleBtn.classList.toggle('text-ink-sienna', isDense);
+        densityToggleBtn.setAttribute('aria-pressed', String(isDense));
         renderTable();
       });
     }
@@ -822,44 +875,69 @@
       'Price': 'current_price',
       'Chg %': 'change_percent',
       'MCap': 'market_cap_cr',
-      'MCap ▼': 'market_cap_cr',
-      'MCap ▲': 'market_cap_cr',
       '1W': 'return_1w',
       '1M': 'return_1m',
       '3M': 'return_3m',
       'Vol': 'volume'
     };
 
-    document.querySelectorAll('th[data-sortable="true"]').forEach(th => {
-      th.addEventListener('click', () => {
-        const headerText = th.getAttribute('data-col') || th.innerText.replace(/[▲▼]/g, '').trim();
-        const colField = thMap[headerText] || headerText;
+    const sortableHeaders = document.querySelectorAll('th[data-sortable="true"]');
 
-        sortOverride = true;
-        if (sortColumn === colField) {
-          sortDirection = sortDirection === 'asc' ? 'desc' : 'asc';
-        } else {
-          sortColumn = colField;
-          sortDirection = colField === 'symbol' || colField === 'rank' ? 'asc' : 'desc';
+    function setSort(column, direction) {
+      sortOverride = true;
+      sortColumn = column;
+      sortDirection = direction;
+      for (const header of sortableHeaders) {
+        const label = header.dataset.col;
+        header.textContent = label;
+        header.removeAttribute('aria-sort');
+        if (thMap[label] === column) {
+          header.setAttribute('aria-sort', direction === 'asc' ? 'ascending' : 'descending');
+          const arrow = direction === 'asc' ? '▲' : '▼';
+          header.insertAdjacentHTML('beforeend', ` <span class="text-ink-sienna text-[9px]" aria-hidden="true">${arrow}</span>`);
         }
+      }
+      applyFilters();
+    }
 
-        // Update indicators on all th
-        document.querySelectorAll('th[data-sortable="true"]').forEach(h => {
-          const baseName = h.getAttribute('data-col');
-          h.innerHTML = baseName + ' ';
-        });
-
-        const arrow = sortDirection === 'asc' ? '▲' : '▼';
-        const baseName = th.getAttribute('data-col');
-        th.innerHTML = `${baseName} <span class="text-ink-sienna text-[9px]">${arrow}</span>`;
-
-        applyFilters();
+    compactSort.addEventListener('change', () => setSort(...compactSort.value.split(':')));
+    sortableHeaders.forEach(th => {
+      th.addEventListener('click', () => {
+        const column = thMap[th.dataset.col];
+        const defaultDirection = column === 'symbol' || column === 'rank' ? 'asc' : 'desc';
+        const direction = sortColumn === column ? (sortDirection === 'asc' ? 'desc' : 'asc') : defaultDirection;
+        setSort(column, direction);
+      });
+      th.addEventListener('keydown', event => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        th.click();
       });
     });
 
     // Event delegation keeps stock navigation working as rows are re-rendered.
     if (tbody) {
+      window.addEventListener('resize', alignStatusCells);
       tbody.addEventListener('click', (e) => {
+        const metricsToggle = e.target.closest('.stock-metrics-toggle');
+        if (metricsToggle) {
+          const row = metricsToggle.closest('tr');
+          const isin = row.dataset.rowIsin.toUpperCase();
+          const stock = loadedStocks.find(item => item.isin.toUpperCase() === isin);
+          const previousToggle = tbody.querySelector('.stock-metrics-toggle[aria-expanded="true"]');
+          previousToggle?.setAttribute('aria-expanded', 'false');
+          previousToggle?.removeAttribute('aria-controls');
+          document.getElementById('expanded-stock-metrics')?.remove();
+          if (expandedIsin === isin || !stock) {
+            expandedIsin = null;
+            return;
+          }
+          expandedIsin = isin;
+          metricsToggle.setAttribute('aria-expanded', 'true');
+          metricsToggle.setAttribute('aria-controls', 'expanded-stock-metrics');
+          row.insertAdjacentHTML('afterend', renderExpandedStock(stock, getWatchlist().has(isin), comparisonStocks.has(isin)));
+          return;
+        }
         const compareBtn = e.target.closest('.compare-toggle-btn');
         if (compareBtn) {
           e.stopPropagation();
@@ -869,7 +947,11 @@
             compareBtn.title = `Comparison is limited to ${MAX_COMPARISON_STOCKS} stocks`;
             return;
           }
-          if (stock) toggleComparison(stock);
+          if (stock) {
+            const inExpandedRow = compareBtn.closest('.expanded-stock-row');
+            toggleComparison(stock);
+            if (inExpandedRow) tbody.querySelector('.expanded-stock-row .compare-toggle-btn')?.focus({ preventScroll: true });
+          }
           return;
         }
         const starBtn = e.target.closest('.watchlist-toggle-btn');
@@ -877,17 +959,17 @@
           e.stopPropagation();
           const isin = String(starBtn.getAttribute('data-isin') || '').toUpperCase();
           const isNowStarred = toggleWatchlist(isin);
-          starBtn.classList.toggle('text-amber-400', isNowStarred);
-          starBtn.classList.toggle('bg-amber-400/10', isNowStarred);
-          starBtn.classList.toggle('text-ink-muted/60', !isNowStarred);
-          starBtn.classList.toggle('hover:text-amber-400', !isNowStarred);
-          starBtn.classList.toggle('hover:bg-ink-inset', !isNowStarred);
-          starBtn.setAttribute('title', isNowStarred ? 'Remove from Watchlist' : 'Add to Watchlist');
-          const parentSpan = starBtn.closest('.row-actions-group');
-          if (parentSpan) {
-            const keepVisible = isNowStarred || comparisonStocks.has(isin);
-            parentSpan.classList.toggle('opacity-100', keepVisible);
-            parentSpan.classList.toggle('opacity-0', !keepVisible);
+          const keepVisible = isNowStarred || comparisonStocks.has(isin);
+          for (const button of tbody.querySelectorAll(`.watchlist-toggle-btn[data-isin="${CSS.escape(starBtn.dataset.isin)}"]`)) {
+            button.classList.toggle('text-amber-400', isNowStarred);
+            button.classList.toggle('bg-amber-400/10', isNowStarred);
+            button.classList.toggle('text-ink-muted/60', !isNowStarred);
+            button.classList.toggle('hover:text-amber-400', !isNowStarred);
+            button.classList.toggle('hover:bg-ink-inset', !isNowStarred);
+            button.setAttribute('title', isNowStarred ? 'Remove from watchlist' : 'Add to watchlist');
+            button.setAttribute('aria-pressed', String(isNowStarred));
+            button.closest('.row-actions-group').classList.toggle('opacity-100', keepVisible);
+            button.closest('.row-actions-group').classList.toggle('opacity-0', !keepVisible);
           }
           if (activeFilter === 'WATCHLIST' && !isNowStarred) {
             applyFilters();

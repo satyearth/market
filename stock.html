@@ -10,8 +10,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,100..900;1,9..144,100..900&family=Instrument+Sans:ital,wght@0,400..700;1,400..700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./css/style.css">
-  <link rel="stylesheet" href="./css/page-layout.css?v=2">
-  <link rel="stylesheet" href="./css/stock-details.css?v=3">
+  <link rel="stylesheet" href="./css/page-layout.css?v=3">
+  <link rel="stylesheet" href="./css/stock-details.css?v=4">
 </head>
 <body class="bg-ink-bg text-ink-text font-ui antialiased selection:bg-ink-sienna selection:text-white min-h-screen flex flex-col">
   <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[100] focus:px-4 focus:py-2 focus:bg-ink-sienna focus:text-white focus:text-sm focus:font-medium">Skip to main content</a>
@@ -27,7 +27,10 @@
           <span class="font-display text-[26px] font-extrabold leading-none tracking-[-0.01em] text-ink-sienna lg:text-[28px]">bazzar</span>
         </a>
       </div>
-      <span class="section-chip inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 font-ui text-[11px] uppercase tracking-[0.06em] font-semibold bg-ink-well text-ink-sienna border border-ink-rule shadow-soft">Stock Details</span>
+      <nav class="market-nav" aria-label="Stock markets">
+        <a class="market-pill market-pill-active" href="./index.html" aria-label="IND, Indian stock market">IND</a>
+        <button class="market-pill" type="button" disabled>USA<span>Coming Soon</span></button>
+      </nav>
     </div>
   </header>
 
@@ -208,6 +211,10 @@
       </article>
     </div>
   </main>
+
+  <footer class="site-footer site-wide-shell mt-auto border-t border-ink-rule text-center text-ink-muted">
+    <p>This project is for educational and learning purposes only. Market data is delayed and does not reflect real-time prices.</p>
+  </footer>
 
   <script src="./js/company-logo-manifest.js"></script>
   <script src="./js/company-logo.js"></script>

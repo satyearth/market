@@ -22,7 +22,7 @@
 
   <!-- Stylesheet -->
   <link rel="stylesheet" href="./css/style.css">
-  <link rel="stylesheet" href="./css/page-layout.css?v=2">
+  <link rel="stylesheet" href="./css/page-layout.css?v=3">
 </head>
 <body class="bg-ink-bg text-ink-text font-ui antialiased selection:bg-ink-sienna selection:text-white min-h-screen flex flex-col">
   <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[100] focus:px-4 focus:py-2 focus:bg-ink-sienna focus:text-white focus:text-sm focus:font-medium">Skip to main content</a>
@@ -41,12 +41,10 @@
           </a>
         </div>
 
-        <!-- Active Section Indicator -->
-        <div>
-          <span class="section-chip inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 font-ui text-[12px] uppercase tracking-[0.06em] font-semibold bg-ink-well text-ink-sienna border border-ink-rule shadow-soft">
-            STOCKS
-          </span>
-        </div>
+        <nav class="market-nav" aria-label="Stock markets">
+          <a class="market-pill market-pill-active" href="/" aria-current="page" aria-label="IND, Indian stock market">IND</a>
+          <button class="market-pill" type="button" disabled>USA<span>Coming Soon</span></button>
+        </nav>
       </div>
     </header>
 
@@ -160,7 +158,7 @@
 
             <span class="filter-group-divider" aria-hidden="true"></span>
 
-            <div class="filter-group filter-group-sector" role="group" aria-label="Sector filter">
+            <div class="filter-group filter-group-sector" role="group" aria-label="Stock filters and sorting">
               <div id="sector-picker" class="sector-picker">
                 <button id="sector-dropdown-btn" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="sector-dropdown-menu" class="sector-dropdown-trigger">
                   <span class="sector-trigger-label">Sector:</span>
@@ -190,19 +188,33 @@
                   <button type="button" role="option" aria-selected="false" data-sector="Unclassified" class="sector-option-btn"><span>Unclassified</span></button>
                 </div>
               </div>
+              <select id="compact-sort" aria-label="Sort stocks by additional metrics">
+                <option value="" disabled>Sort by</option>
+                <option value="market_cap_cr:desc" selected>Market cap ↓</option>
+                <option value="market_cap_cr:asc">Market cap ↑</option>
+                <option value="return_1w:desc">1W return ↓</option>
+                <option value="return_1w:asc">1W return ↑</option>
+                <option value="return_1m:desc">1M return ↓</option>
+                <option value="return_1m:asc">1M return ↑</option>
+                <option value="return_3m:desc">3M return ↓</option>
+                <option value="return_3m:asc">3M return ↑</option>
+                <option value="volume:desc">Volume ↓</option>
+                <option value="volume:asc">Volume ↑</option>
+              </select>
             </div>
           </div>
         </div>
 
         <!-- Table Card Container -->
-        <div class="pt-2 pb-10 sm:pt-3 sm:pb-12">
+        <div class="pt-2 pb-4 sm:pt-3 sm:pb-6">
           <div id="stocks-table-card" data-slot="pulse-card" class="pulse-card rounded-xl border border-ink-rule bg-ink-card shadow-soft">
             <!-- Search & Table Controls Toolbar -->
             <div class="table-toolbar flex items-center gap-2 p-2.5 sm:p-4 border-b border-ink-rule">
               <!-- Search Input -->
               <div class="relative flex-1 sm:flex-initial min-w-0">
-                <input data-stocks-search="true" type="text" placeholder="Search symbol, name or ISIN..." class="bg-ink-well border border-ink-rule rounded-full text-ink-ink font-ui text-[13px] px-3.5 py-1.5 pr-7 w-full outline-none transition-colors focus:border-ink-sienna placeholder:text-ink-faint" name="stocks-search" value="" />
-                <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] text-ink-faint bg-ink-inset rounded px-1 hidden sm:inline-block">/</span>
+                <svg class="table-search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><circle cx="10.75" cy="10.75" r="6.75"/><path d="m16 16 4 4"/></svg>
+                <input data-stocks-search="true" type="text" placeholder="Symbol, name, ISIN" aria-label="Search stocks by symbol, name, or ISIN" class="bg-ink-well border border-ink-rule rounded-full text-ink-ink font-ui text-[13px] py-1.5 w-full outline-none transition-colors focus:border-ink-sienna placeholder:text-ink-muted" name="stocks-search" value="" />
+                <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] text-ink-faint bg-ink-inset rounded px-1 hidden sm:inline-block" aria-hidden="true">/</span>
               </div>
 
               <!-- Compact Utility Actions -->
@@ -214,29 +226,29 @@
                 </button>
 
                 <!-- Density Toggle -->
-                <button id="density-toggle-btn" type="button" class="flex items-center justify-center rounded-full border border-ink-rule bg-ink-well text-ink-muted transition-colors hover:text-ink-sienna hover:border-ink-sienna" title="Toggle compact rows" aria-label="Toggle compact rows">
+                <button id="density-toggle-btn" type="button" class="flex items-center justify-center rounded-full border border-ink-rule bg-ink-well text-ink-muted transition-colors hover:text-ink-sienna hover:border-ink-sienna" title="Toggle compact rows" aria-label="Toggle compact rows" aria-pressed="false">
                   <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-list w-3.5 h-3.5" aria-hidden="true"><path d="M3 5h.01"></path><path d="M3 12h.01"></path><path d="M3 19h.01"></path><path d="M8 5h13"></path><path d="M8 12h13"></path><path d="M8 19h13"></path></svg>
                 </button>
               </div>
             </div>
 
             <!-- Table View -->
-            <div class="table-scroll-container overflow-x-auto px-1.5 sm:px-2">
-              <table class="stocks-table w-full border-collapse" role="grid">
-                <thead class="sticky top-[57px] z-20 bg-ink-card shadow-sm">
+            <div class="table-scroll-container px-1.5 sm:px-2">
+              <table class="stocks-table w-full border-collapse" aria-label="Indian equities">
+                <thead class="z-20 bg-ink-card shadow-sm">
                   <tr>
-                    <th data-sortable="true" data-col="#" class="text-right w-[40px] text-[10px] font-bold tracking-[0.12em] uppercase text-ink-muted px-2 py-2 border-b border-ink-rule-strong cursor-pointer hover:text-ink-text select-none sticky top-[57px] bg-ink-card z-20" tabindex="0">#</th>
-                    <th data-sortable="true" data-col="Stock" class="text-left text-[10px] font-bold tracking-[0.12em] uppercase text-ink-muted px-2 py-2 border-b border-ink-rule-strong cursor-pointer hover:text-ink-text select-none sticky top-[57px] bg-ink-card z-20" tabindex="0">Stock</th>
-                    <th class="hidden lg:table-cell text-left text-[10px] font-bold tracking-[0.12em] uppercase text-ink-muted px-2 py-2 border-b border-ink-rule-strong sticky top-[57px] bg-ink-card z-20">Sector</th>
-                    <th data-sortable="true" data-col="Price" class="text-right text-[10px] font-bold tracking-[0.12em] uppercase text-ink-muted px-2 py-2 border-b border-ink-rule-strong cursor-pointer hover:text-ink-text select-none sticky top-[57px] bg-ink-card z-20" tabindex="0">Price</th>
-                    <th data-sortable="true" data-col="Chg %" class="text-right text-[10px] font-bold tracking-[0.12em] uppercase text-ink-muted px-2 py-2 border-b border-ink-rule-strong cursor-pointer hover:text-ink-text select-none sticky top-[57px] bg-ink-card z-20" tabindex="0">Chg %</th>
-                    <th data-sortable="true" data-col="MCap" class="text-right text-[10px] font-bold tracking-[0.12em] uppercase text-ink-muted px-2 py-2 border-b border-ink-rule-strong cursor-pointer hover:text-ink-text select-none sticky top-[57px] bg-ink-card z-20" tabindex="0">MCap <span class="text-ink-sienna text-[9px]">▼</span></th>
-                    <th data-sortable="true" data-col="1W" class="hidden xl:table-cell text-right text-[10px] font-bold tracking-[0.12em] uppercase text-ink-muted px-2 py-2 border-b border-ink-rule-strong cursor-pointer hover:text-ink-text select-none sticky top-[57px] bg-ink-card z-20" tabindex="0">1W</th>
-                    <th data-sortable="true" data-col="1M" class="hidden xl:table-cell text-right text-[10px] font-bold tracking-[0.12em] uppercase text-ink-muted px-2 py-2 border-b border-ink-rule-strong cursor-pointer hover:text-ink-text select-none sticky top-[57px] bg-ink-card z-20" tabindex="0" title="Data not available yet">1M</th>
-                    <th data-sortable="true" data-col="3M" class="hidden xl:table-cell text-right text-[10px] font-bold tracking-[0.12em] uppercase text-ink-muted px-2 py-2 border-b border-ink-rule-strong cursor-pointer hover:text-ink-text select-none sticky top-[57px] bg-ink-card z-20" tabindex="0" title="Data not available yet">3M</th>
-                    <th data-sortable="true" data-col="Vol" class="hidden xl:table-cell text-right text-[10px] font-bold tracking-[0.12em] uppercase text-ink-muted px-2 py-2 border-b border-ink-rule-strong cursor-pointer hover:text-ink-text select-none sticky top-[57px] bg-ink-card z-20" tabindex="0">Vol</th>
-                    <th class="hidden xl:table-cell text-left text-[10px] font-bold tracking-[0.12em] uppercase text-ink-muted w-[64px] px-1 py-2 border-b border-ink-rule-strong sticky top-[57px] bg-ink-card z-20">7D</th>
-                    <th class="action-col-th text-right px-2 py-2 border-b border-ink-rule-strong sticky top-[57px] bg-ink-card z-20" aria-label="Actions"><span class="lg:hidden text-[10px] font-bold tracking-[0.12em] uppercase text-ink-muted">Actions</span></th>
+                    <th data-sortable="true" data-col="#" class="compact-column rank-column text-right w-[40px] text-[10px] font-bold tracking-[0.12em] uppercase text-ink-muted px-2 py-2 border-b border-ink-rule-strong cursor-pointer hover:text-ink-text select-none bg-ink-card" tabindex="0" aria-label="Rank">#</th>
+                    <th data-sortable="true" data-col="Stock" class="compact-column stock-column text-left text-[10px] font-bold tracking-[0.12em] uppercase text-ink-muted px-2 py-2 border-b border-ink-rule-strong cursor-pointer hover:text-ink-text select-none bg-ink-card" tabindex="0">Stock</th>
+                    <th class="hidden lg:table-cell text-left text-[10px] font-bold tracking-[0.12em] uppercase text-ink-muted px-2 py-2 border-b border-ink-rule-strong bg-ink-card">Sector</th>
+                    <th data-sortable="true" data-col="Price" class="compact-column price-column text-right text-[10px] font-bold tracking-[0.12em] uppercase text-ink-muted px-2 py-2 border-b border-ink-rule-strong cursor-pointer hover:text-ink-text select-none bg-ink-card" tabindex="0">Price</th>
+                    <th data-sortable="true" data-col="Chg %" class="compact-column change-column text-right text-[10px] font-bold tracking-[0.12em] uppercase text-ink-muted px-2 py-2 border-b border-ink-rule-strong cursor-pointer hover:text-ink-text select-none bg-ink-card" tabindex="0">Chg %</th>
+                    <th data-sortable="true" data-col="MCap" class="text-right text-[10px] font-bold tracking-[0.12em] uppercase text-ink-muted px-2 py-2 border-b border-ink-rule-strong cursor-pointer hover:text-ink-text select-none bg-ink-card" tabindex="0" aria-sort="descending">MCap <span class="text-ink-sienna text-[9px]" aria-hidden="true">▼</span></th>
+                    <th data-sortable="true" data-col="1W" class="hidden xl:table-cell text-right text-[10px] font-bold tracking-[0.12em] uppercase text-ink-muted px-2 py-2 border-b border-ink-rule-strong cursor-pointer hover:text-ink-text select-none bg-ink-card" tabindex="0">1W</th>
+                    <th data-sortable="true" data-col="1M" class="hidden xl:table-cell text-right text-[10px] font-bold tracking-[0.12em] uppercase text-ink-muted px-2 py-2 border-b border-ink-rule-strong cursor-pointer hover:text-ink-text select-none bg-ink-card" tabindex="0" title="Data not available yet">1M</th>
+                    <th data-sortable="true" data-col="3M" class="hidden xl:table-cell text-right text-[10px] font-bold tracking-[0.12em] uppercase text-ink-muted px-2 py-2 border-b border-ink-rule-strong cursor-pointer hover:text-ink-text select-none bg-ink-card" tabindex="0" title="Data not available yet">3M</th>
+                    <th data-sortable="true" data-col="Vol" class="hidden xl:table-cell text-right text-[10px] font-bold tracking-[0.12em] uppercase text-ink-muted px-2 py-2 border-b border-ink-rule-strong cursor-pointer hover:text-ink-text select-none bg-ink-card" tabindex="0">Vol</th>
+                    <th class="hidden xl:table-cell text-left text-[10px] font-bold tracking-[0.12em] uppercase text-ink-muted w-[64px] px-1 py-2 border-b border-ink-rule-strong bg-ink-card">7D</th>
+                    <th class="action-col-th text-right px-2 py-2 border-b border-ink-rule-strong bg-ink-card" aria-label="Actions"><span class="lg:hidden text-[10px] font-bold tracking-[0.12em] uppercase text-ink-muted">Actions</span></th>
                   </tr>
                 </thead>
                 <tbody id="stocks-tbody">
@@ -258,7 +270,8 @@
         </div>
       </div>
     </main>
-    <footer class="site-wide-shell mt-auto border-t border-ink-rule py-5 text-center text-[11px] tracking-[0.04em] text-ink-faint">
+    <footer class="site-footer site-wide-shell mt-auto border-t border-ink-rule text-center text-ink-muted">
+      <p>This project is for educational and learning purposes only. Market data is delayed and does not reflect real-time prices.</p>
       <span>Made by <span class="font-semibold text-ink-sienna">Satyarth</span></span>
     </footer>
   </div>
@@ -275,6 +288,6 @@
   <!-- App Data and Scripts -->
   <script src="./js/company-logo-manifest.js"></script>
   <script src="./js/company-logo.js"></script>
-  <script src="./js/app.js"></script>
+  <script src="./js/app.js?v=3"></script>
 </body>
 </html>
