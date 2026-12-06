@@ -116,15 +116,48 @@ img {
 
 .site-notice {
   display: flex;
-  flex-wrap: wrap;
-  gap: 2px 14px;
-  margin-top: 6px;
-  font-size: 11px;
+  flex-direction: column;
+  gap: 4px;
+  width: fit-content;
+  max-width: 100%;
+  margin-top: 10px;
+  padding: 6px 9px;
+  border: 1px solid var(--ink-rule, #3a3730);
+  border-radius: 8px;
+  background: var(--ink-card, #211e1a);
+  font-size: 12px;
   line-height: 1.45;
 }
 
-.site-notice p {
+.site-notice-copy {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
   text-wrap: pretty;
+}
+
+.site-notice-icon {
+  flex: 0 0 14px;
+  margin-top: 2px;
+}
+
+.site-notice-credit {
+  padding-inline-start: 21px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+@media (min-width: 800px) {
+  .site-notice {
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .site-notice-credit {
+    padding-inline-start: 12px;
+    border-inline-start: 1px solid var(--ink-rule, #3a3730);
+  }
 }
 
 #market-status-badge {
