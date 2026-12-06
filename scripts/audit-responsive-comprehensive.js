@@ -11,9 +11,11 @@ const STOCK_FILE_URL = 'file:///' + path.join(ROOT_DIR, 'stock.html').replace(/\
 
 const VIEWPORTS = [
   { name: 'mobile-320', width: 320, height: 600 },
+  { name: 'mobile-360', width: 360, height: 800 },
   { name: 'mobile-375', width: 375, height: 667 },
   { name: 'mobile-390', width: 390, height: 844 },
-  { name: 'mobile-414', width: 414, height: 896 },
+  { name: 'mobile-412', width: 412, height: 915 },
+  { name: 'mobile-430', width: 430, height: 932 },
   { name: 'tablet-768', width: 768, height: 1024 },
   { name: 'laptop-1024', width: 1024, height: 768 },
   { name: 'desktop-1440', width: 1440, height: 900 },
@@ -40,7 +42,7 @@ function handleApiStocksRoute(route, request) {
 }
 
 async function runAudit() {
-  console.log('Starting Comprehensive Responsive Audit across 8 Viewports...');
+  console.log(`Starting Comprehensive Responsive Audit across ${VIEWPORTS.length} Viewports...`);
 
   const browser = await chromium.launch({
     headless: true,
@@ -63,7 +65,7 @@ async function runAudit() {
   try {
     for (const vp of VIEWPORTS) {
       console.log(`\n================ Checking Viewport: ${vp.name} (${vp.width}x${vp.height}) ================`);
-      results[vp.name] = { index: {}, stock: {}, mobileNav: {} };
+      results[vp.name] = { index: {}, stock: {}, marketNav: {} };
 
       const context = await browser.newContext({ viewport: { width: vp.width, height: vp.height } });
       const page = await context.newPage();
@@ -161,23 +163,37 @@ async function runAudit() {
         totalErrors++;
       }
 
-      // Test mobile menu interaction if on mobile/tablet (<1024px)
-      if (vp.width < 1024) {
-        const menuBtn = page.locator('#mobile-menu-btn');
-        if (await menuBtn.isVisible()) {
-          await menuBtn.click();
-          await page.waitForTimeout(200);
-          const menuVisible = await page.locator('#mobile-nav-menu').isVisible();
-          const menuAriaExpanded = await menuBtn.getAttribute('aria-expanded');
-          results[vp.name].mobileNav = { openSuccess: menuVisible && menuAriaExpanded === 'true' };
-          await page.screenshot({ path: path.join(outDir, `${vp.name}-menu-open.png`), fullPage: false });
+      const marketNav = {
+        indiaActive: await page.locator('.market-nav [aria-current="page"]').isVisible(),
+        usaDisabled: await page.getByRole('button', { name: 'USA Coming Soon' }).isDisabled()
+      };
+      const tableMetrics = await page.locator('.table-scroll-container').evaluate(container => ({
+        overflow: container.scrollWidth - container.clientWidth,
+        columns: [...container.querySelectorAll('thead th')].filter(th => th.offsetWidth).map(th => th.dataset.col || th.textContent.trim()),
+        badgesVisible: Boolean(container.querySelector('.stock-exchange-badges')?.offsetWidth)
+      }));
+      results[vp.name].marketNav = marketNav;
+      results[vp.name].table = tableMetrics;
+      const compact = vp.width < 1024;
+      const desktopColumns = ['#', 'Stock', 'Sector', 'Price', 'Chg %', 'MCap'];
+      if (vp.width >= 1280) desktopColumns.push('1W', '1M', '3M', 'Vol', '7D');
+      const columnsMatch = compact
+        ? tableMetrics.columns.join() === '#,Stock,Price,Chg %'
+        : desktopColumns.every(column => tableMetrics.columns.includes(column));
+      if (tableMetrics.overflow > 1 || tableMetrics.badgesVisible === compact || !columnsMatch || !Object.values(marketNav).every(Boolean)) {
+        console.error(`  ERROR: ${vp.name} table or market navigation`, tableMetrics, marketNav);
+        totalErrors++;
+      }
 
-          // Close with close button
-          const closeBtn = page.locator('#mobile-menu-close-btn');
-          await closeBtn.click();
-          await page.waitForTimeout(200);
-          const menuClosed = !(await page.locator('#mobile-nav-menu').isVisible()) || (await page.locator('#mobile-nav-menu').getAttribute('aria-hidden') === 'true');
-          results[vp.name].mobileNav.closeSuccess = menuClosed;
+      if (vp.width === 320) {
+        const stockColumn = page.locator('thead .stock-column');
+        const populatedWidth = (await stockColumn.boundingBox()).width;
+        await page.locator('[data-stocks-search]').fill('UnmatchableXYZ123');
+        await page.getByText('No stocks found', { exact: true }).waitFor();
+        const emptyWidth = (await stockColumn.boundingBox()).width;
+        if (Math.abs(populatedWidth - emptyWidth) > 1) {
+          console.error(`  ERROR: Stock column changes width in the empty state (${populatedWidth}px to ${emptyWidth}px)`);
+          totalErrors++;
         }
       }
 
