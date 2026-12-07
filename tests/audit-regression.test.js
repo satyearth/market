@@ -769,6 +769,8 @@ async function run() {
     assert.ok(!stockHtml.includes('left: 50%'), 'stock.html must not hardcode misleading 50% pin offset');
     assert.ok(!/<svg\b/i.test(stockHtml), 'stock.html must remain SVG-free');
     assert.ok(!/<svg\b/i.test(stockDetailsJs), 'js/stock-details.js must remain SVG-free');
+    assert.ok(stockHtml.includes('class="site-notice-icon site-notice-icon-css"'), 'stock.html must use the CSS disclaimer icon');
+    assert.ok(pageCss.includes('.site-notice-icon-css::before') && pageCss.includes('.site-notice-icon-css::after'), 'page-layout.css must draw the disclaimer icon with CSS');
 
     // CSS rules for desktop 2-col, mobile stacking order, sticky history & hairline 8-cell grid
     assert.ok(stockCss.includes('@media (max-width: 899px)'), 'stock-details.css must define <900px responsive stack');
